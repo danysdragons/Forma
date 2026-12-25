@@ -24,11 +24,21 @@ const colors={
   Pastel:['#f9b3a7','#cbbeff','#fff1ad','#afcdff','#dcffab','#fbc7ef','#acecd8','#ffcca1'],
   Monochrome:['#aaaaaa','#858585','#cecece','#666666','#bcbcbc','#969696','#dedede','#737373']
 }
-const backgrounds={Graphite:'#16171b',Black:'#030305',Midnight:'#122044',Plum:'#362141',Cream:'#fff5df',White:'#ffffff'}
-const defaults={count:18,speed:1,variation:60,movement:'Mixed',interaction:'Pass through',style:'Assorted',palette:'Playful',size:100,spin:40,volume:40,aspect:'Wide',background:'Graphite'}
+const backgrounds={
+  Graphite:'#16171b',Black:'#030305',Midnight:'#122044',Plum:'#362141',Forest:'#12392e',Merlot:'#561d36',
+  Cream:'#fff5df',White:'#ffffff',Mint:'#d2f5e5',Sky:'#c9e7ff',Lilac:'#e4dbff',Peach:'#ffd9c6',
+  Aurora:'linear-gradient(135deg,#144842,#192055 58%,#482058)',
+  Sunset:'linear-gradient(145deg,#ec7756,#a02d64 48%,#301c56)',
+  Lagoon:'linear-gradient(150deg,#096b80,#0c2557)',
+  Candy:'linear-gradient(120deg,#ffcce0,#e0d6ff,#aff3fd)',
+  Dots:'radial-gradient(#577083 1px,transparent 1.5px) center/18px 18px #101c28',
+  Grid:'linear-gradient(#ffffff19 1px,transparent 1px) center/30px 30px,linear-gradient(90deg,#ffffff19 1px,transparent 1px) center/30px 30px #1b1b26'
+}
+const defaults={count:18,speed:1,variation:60,movement:'Mixed',interaction:'Pass through',style:'Assorted',palette:'Playful',size:100,spin:40,effects:"Mixed",volume:40,aspect:'Wide',background:'Graphite'}
 let records=[], current, playing=true, elapsed=0, shapes=[], height, muted=true
 try{
   records=JSON.parse(localStorage.formaScenes||'[]')
+  for(const scene of records)scene.effects ??= defaults.effects
   current=records.find(r=>r.id==localStorage.formaCurrent)
 }catch{}
 function save(){
@@ -100,19 +110,29 @@ function draw(c,p,s){
   }
   c.fill();c.restore()
 }
-let ac, sample, lastPop=-1
+let ac, lastHit=-1
+const samples={}, levels={Pop:1,Wood:3.4,Glass:1.45,Arcade:1.6}
 async function enable(){
   ac ||= new AudioContext()
   await ac.resume()
-  sample ||= await ac.decodeAudioData(await (await fetch('pop.wav')).arrayBuffer())
+  await Promise.allSettled(Object.keys(levels).map(async name=>{
+    if(samples[name])return
+    const response=await fetch(name.toLowerCase()+'.wav')
+    if(response.ok)samples[name]=await ac.decodeAudioData(await response.arrayBuffer())
+  }))
+  if(!Object.keys(samples).length)throw Error('No sound available')
 }
-function pop(p,force=false){
-  if(muted||!sample||!current.volume||(!force&&(!playing||ac.currentTime-lastPop<.13)))return
-  lastPop=ac.currentTime
+function hit(p,event,preview=false){
+  if(muted||!ac||!current.volume)return
+  if(!preview&&(!playing||ac.currentTime-lastHit<.09+.07/current.speed))return
+  const choice=current.effects==='Mixed'?event:current.effects
+  const name=samples[choice]?choice:Object.keys(samples)[0]
+  if(!name)return
+  lastHit=ac.currentTime
   const src=ac.createBufferSource(), gain=ac.createGain()
-  src.buffer=sample
-  src.playbackRate.value=(.68+.35*current.speed)*(1+(50-p.base)/130)
-  gain.gain.value=current.volume/140
+  src.buffer=samples[name]
+  src.playbackRate.value=(.6+.4*Math.sqrt(current.speed))*(1+(50-p.base)/130)
+  gain.gain.value=current.volume*levels[name]/140
   src.connect(gain).connect(ac.destination);src.start()
 }
 function bounds(p,r){
@@ -128,12 +148,12 @@ function step(dt){
     p.phase+=dt*(.95+p.rate*v*.5)
     if(mode===0)p.angle+=dt*p.turn*(.95+p.rate*v*.5)
     if(mode===2)p.angle+=dt*Math.cos(p.phase)*(.55+v)
-    if(mode!==1&&Math.floor(prior/tau)!==Math.floor(p.phase/tau))pop(p)
+    if(mode!==1&&Math.floor(prior/tau)!==Math.floor(p.phase/tau))hit(p,'Glass')
     p.a+=dt*s.spin*.006*p.turn*(1+p.rate*v)
     let dx=Math.cos(p.angle),dy=Math.sin(p.angle)
     p.x+=dx*speed*dt;p.y+=dy*speed*dt
-    if((p.x<r&&dx<0)||(p.x>W-r&&dx>0)){p.angle=Math.PI-p.angle;pop(p)}
-    if((p.y<r&&dy<0)||(p.y>height-r&&dy>0)){p.angle=-p.angle;pop(p)}
+    if((p.x<r&&dx<0)||(p.x>W-r&&dx>0)){p.angle=Math.PI-p.angle;hit(p,'Wood')}
+    if((p.y<r&&dy<0)||(p.y>height-r&&dy>0)){p.angle=-p.angle;hit(p,'Pop')}
     bounds(p,r)
     if(s.interaction==='Bounce')for(let j=0;j<i;j++){
       const q=shapes[j], qr=radius(q,s)
@@ -146,7 +166,7 @@ function step(dt){
       if(Math.cos(p.angle-normal)<Math.cos(q.angle-normal)){
         p.angle=normal+p.rate*.42
         q.angle=normal+Math.PI+q.rate*.42
-        pop(p)
+        hit(p,'Arcade')
       }
     }
   }
@@ -169,7 +189,7 @@ function resize(){
 function background(){
   const name=current.background
   stage.style.background=backgrounds[name]
-  stage.classList.toggle('light',['Cream','White'].includes(name))
+  stage.classList.toggle('light',['Cream','White','Sky','Mint','Lilac','Peach','Candy'].includes(name))
   document.querySelectorAll('#picker button').forEach(b=>b.setAttribute('aria-pressed',b.title===name))
 }
 function restart(){
@@ -187,6 +207,7 @@ const fields=document.querySelectorAll('input,select')
 for(const el of fields)el.oninput=()=>{
   current[el.id]=el.type==='range'?+el.value:el.value
   updateInput(el)
+  if(el.id==='effects')hit(shapes[0],'Pop',true)
   const nextH=W/ratios[current.aspect]
   for(const p of shapes)p.y*=nextH/height
   height=nextH
@@ -214,7 +235,7 @@ function frame(now){
     elapsed+=delta
     let remaining=delta*current.speed
     while(remaining>0){
-      const dt=Math.min(1/60,remaining)
+      const dt=Math.min(1/30,remaining)
       step(dt);remaining-=dt
     }
     paint()
@@ -236,7 +257,7 @@ $('#sound').onclick=async()=>{
   muted=!muted
   changeButton('#sound',muted?'mute':'sound',muted?'Enable sound':'Mute sound')
   if(!muted){
-    try{await enable();pop(shapes[0],true)}
+    try{await enable();hit(shapes[0],'Pop',true)}
     catch{muted=true;changeButton('#sound','mute','Sound unavailable')}
   }
 }
@@ -249,7 +270,8 @@ $('#more').onclick=()=>{
 }
 for(const [key,value] of Object.entries(backgrounds)){
   const b=document.createElement('button')
-  b.style.background=value;b.title=key
+  b.style.background=value.replaceAll('30px','9px').replaceAll('18px','7px')
+  b.title=key;b.setAttribute('aria-label',key)
   b.onclick=()=>{current.background=key;background();save();toggle($('#bg'),$('#picker'),false)}
   $('#picker').append(b)
 }

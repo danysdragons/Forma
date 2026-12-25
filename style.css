@@ -20,8 +20,8 @@ time{font:14px monospace;font-variant-numeric:tabular-nums;letter-spacing:.5px}
 .spacer{flex:1}
 #bg{width:auto;font-size:13px;font-weight:500;border-radius:22px;background:#8882;padding:0 15px;margin-right:6px}
 #bg:hover{background:#8884}
-#picker{position:absolute;bottom:76px;right:108px;background:white;padding:12px;border-radius:16px;box-shadow:0 6px 24px #0002}
-#picker button{display:inline-block;vertical-align:middle;margin:4px;padding:0;width:29px;height:29px;border-radius:50%}
+#picker{display:grid;grid-template-columns:repeat(6,1fr);width:min(280px,95%);max-height:calc(100% - 80px);overflow:auto;position:absolute;bottom:76px;right:min(108px,4%);background:white;padding:12px;border-radius:16px;box-shadow:0 6px 24px #0002}
+#picker button{display:inline-block;vertical-align:middle;margin:5px auto;padding:0;width:30px;height:30px;border-radius:50%}
 #picker [aria-pressed=true]{outline:2px solid #171717;outline-offset:2px}
 #stage.light .transport{color:#171719}
 .light #play{color:white;background:#171719}
@@ -63,7 +63,7 @@ button{font-size:13px;height:38px;padding:0 11px;gap:6px}
 #play,.transport button,#bg{height:35px;width:35px;padding:0}
 #bg span{display:none}
 time{font-size:12px}
-#picker{right:12px;bottom:54px}
+#picker{right:2.5%;bottom:54px;max-height:calc(100% - 58px);padding:8px}
 .controls{padding:21px;margin-top:14px}
 .basic,#extra{grid-template-columns:1fr;gap:24px}
 #more{height:43px}
