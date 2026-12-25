@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f7f7f5">
+<link rel="apple-touch-icon" href="./icon.png">
+<link rel="icon" href="./icon.png">
+<title>Forma — Motion Playground</title>
+<link rel="stylesheet" href="style.css">
+<main>
+<header>
+<div class="brand"><svg width="37" height="37" viewBox="-18 -18 36 36" id="brand"></svg>Forma</div>
+<button id="historyBtn" data-icon="history">History</button>
+<button id="generate" data-icon="shuffle">Generate</button>
+</header>
+<section id="stage">
+<canvas aria-label="Animated shapes"></canvas>
+<div class="transport">
+<button id="play" title="Pause" data-icon="pause"></button>
+<button id="restart" title="Restart" data-icon="restart"></button>
+<time>00:00</time>
+<div class="spacer"></div>
+<button id="bg" data-icon="layers" title="Background" aria-expanded="false"><span>Background</span></button>
+<button id="sound" title="Enable sound" data-icon="mute"></button>
+<button id="full" title="Fullscreen" data-icon="full"></button>
+</div>
+<div id="picker" hidden></div>
+</section>
+<section class="controls">
+<div class="basic">
+<label>Shapes <output></output><input type="range" id="count" min="1" max="80"></label>
+<label>Speed <output></output><input type="range" id="speed" min=".1" max="3" step=".1"></label>
+<label>Motion variation <output></output><input type="range" id="variation" min="0" max="100"></label>
+<button id="more" data-icon="sliders" aria-expanded="false">More options</button>
+</div>
+<div id="extra" hidden>
+<label>Movement<select id="movement"><option>Mixed</option><option>Drift</option><option>Linear</option><option>Wave</option></select></label>
+<label>Interaction<select id="interaction"><option>Pass through</option><option>Bounce</option></select></label>
+<label>Shape style<select id="style"><option>Assorted</option><option>Geometric</option><option>Organic</option><option>Circles</option></select></label>
+<label>Color palette<select id="palette"><option>Playful</option><option>Ocean</option><option>Sunset</option><option>Pastel</option><option>Monochrome</option></select></label>
+<label>Size <output></output><input id="size" type="range" min="30" max="180"></label>
+<label>Rotation <output></output><input id="spin" type="range" min="0" max="200"></label>
+<label>Volume <output></output><input id="volume" type="range" min="0" max="100"></label>
+<label>Aspect ratio<select id="aspect"><option>Wide</option><option>16:9</option><option>Square</option><option>Portrait</option></select></label>
+</div>
+</section>
+<footer><span id="gen"></span><span id="saved" data-icon="check">Autosaved</span></footer>
+</main>
+<dialog><div class="heading">History<button id="closeBtn" data-icon="close" title="Close"></button></div><div id="list"></div></dialog>
+<script src="app.js"></script>
+</html>
