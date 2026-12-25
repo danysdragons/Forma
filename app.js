@@ -75,13 +75,17 @@ function makeShapes(s,limit=80){
   return items
 }
 function radius(p,s){return p.base*Math.min(s.size/100*Math.min(1,Math.sqrt(24/s.count)),s.interaction==="Bounce"?Math.sqrt(43/s.count):Infinity)}
+function shapeType(p,s){
+  const t=({Geometric:[1,2,3,6,7,10],Organic:[0,4,8,9],Circles:[1]})[s.style]
+  return t?t[p.type%t.length]:p.type
+}
 function draw(c,p,s){
-  const r=radius(p,s), t=({Geometric:[1,2,3,6,7,10],Organic:[0,4,8,9],Circles:[1]})[s.style]
+  const r=radius(p,s)
   c.save()
   c.translate(p.x,p.y);c.rotate(p.a);c.scale(r,r)
   c.fillStyle=c.strokeStyle=colors[s.palette][p.color]
   c.beginPath()
-  switch(t?t[p.type%t.length]:p.type){
+  switch(shapeType(p,s)){
     case 0:
       for(let j=0;j<5;j++){c.fillRect(-.155,-1,.31,2);c.rotate(Math.PI/5)}
       break
@@ -181,8 +185,91 @@ function hit(p,event){
   lastHit=ac.currentTime
   playSample(name,(.6+.4*Math.sqrt(current.speed))*(1+(50-p.base)/130),lastHit)
 }
-function bounds(p,r){
-  p.x=Math.max(r,Math.min(W-r,p.x));p.y=Math.max(r,Math.min(height-r,p.y))
+// Sample the actual canvas paths once, including strokes, holes and concavities.
+// Keep the masks in local coordinates so they work at any size or rotation.
+const masks=[], scale=96, side=240, half=side/2
+function silhouette(type){
+  if(masks[type])return masks[type]
+  const surface=document.createElement('canvas')
+  surface.width=surface.height=side
+  const c=surface.getContext('2d')
+  c.translate(half,half)
+  draw(c,{x:0,y:0,a:0,type,base:scale,color:0},defaults)
+  const pixels=c.getImageData(0,0,side,side).data
+  const solid=new Uint8Array(side*side), edge=[]
+  for(let i=0;i<solid.length;i++)solid[i]=pixels[4*i+3]>=128
+  for(let i=0;i<solid.length;i++){
+    if(solid[i]&&!(solid[i-1]&&solid[i+1]&&solid[i-side]&&solid[i+side]))
+      edge.push(i%side+.5-half,Math.floor(i/side)+.5-half)
+  }
+  return masks[type]={solid,edge:new Float32Array(edge)}
+}
+// Map the outline of one shape into the filled pixels of the other.
+function touches(a,b,x,y,angle,ratio){
+  const cos=Math.cos(angle)*ratio,sin=Math.sin(angle)*ratio
+  const edge=a.edge
+  for(let i=0;i<edge.length;i+=2){
+    const u=Math.floor(half+x+edge[i]*cos-edge[i+1]*sin)
+    const v=Math.floor(half+y+edge[i]*sin+edge[i+1]*cos)
+    if(u>=0&&u<side&&v>=0&&v<side&&b.solid[v*side+u])return true
+  }
+  return false
+}
+function overlap(p,q,x,y){
+  const a=silhouette(p.kind),b=silhouette(q.kind)
+  const u=scale/q.r,v=scale/p.r
+  return touches(a,b,(x*q.cos+y*q.sin)*u,(y*q.cos-x*q.sin)*u,p.a-q.a,p.r/q.r)||
+    touches(b,a,-(x*p.cos+y*p.sin)*v,(x*p.sin-y*p.cos)*v,q.a-p.a,q.r/p.r)
+}
+function bounds(p,r,moving=false){
+  p.r=r
+  p.kind=shapeType(p,current)
+  p.cos=Math.cos(p.a);p.sin=Math.sin(p.a)
+  if(Math.min(p.x,W-p.x,p.y,height-p.y)>1.25*r)return
+  let left=0,right=0,top=0,bottom=0
+  const {edge}=silhouette(p.kind)
+  for(let i=0;i<edge.length;i+=2){
+    const x=edge[i]*p.cos-edge[i+1]*p.sin,y=edge[i]*p.sin+edge[i+1]*p.cos
+    left=Math.min(left,x);right=Math.max(right,x)
+    top=Math.min(top,y);bottom=Math.max(bottom,y)
+  }
+  const k=r/scale
+  const x=Math.max((.5-left)*k,Math.min(W-(right+.5)*k,p.x))
+  const y=Math.max((.5-top)*k,Math.min(height-(bottom+.5)*k,p.y))
+  if(moving&&(p.x-x)*Math.cos(p.angle)>0){
+    p.angle=Math.PI-p.angle
+    hit(p,'Wood')
+  }
+  if(moving&&(p.y-y)*Math.sin(p.angle)>0){
+    p.angle=-p.angle
+    hit(p,p.y<y?'Glass':'Pop')
+  }
+  p.x=x;p.y=y
+}
+function collide(p,q){
+  let x=p.x-q.x,y=p.y-q.y
+  const reach=1.25*(p.r+q.r)
+  if(x*x+y*y>=reach*reach||!overlap(p,q,x,y))return
+  const d=Math.hypot(x,y)
+  x=d?x/d:1;y=d?y/d:0
+  // Separate just enough to clear contact, even on a grazing hit.
+  let lo=d,hi=d+1
+  while(hi<reach&&overlap(p,q,x*hi,y*hi)){
+    lo=hi;hi=d+2*(hi-d)
+  }
+  while(hi-lo>.25){
+    const mid=(hi+lo)/2
+    if(overlap(p,q,x*mid,y*mid))lo=mid
+    else hi=mid
+  }
+  const offset=(hi-d)/2,normal=Math.atan2(y,x)
+  p.x+=x*offset;p.y+=y*offset;q.x-=x*offset;q.y-=y*offset
+  bounds(p,p.r);bounds(q,q.r)
+  if(Math.cos(p.angle-normal)<Math.cos(q.angle-normal)){
+    p.angle=normal+p.rate*.42
+    q.angle=normal+Math.PI+q.rate*.42
+    hit(p,'Arcade')
+  }
 }
 function step(dt){
   const s=current, v=s.variation/100
@@ -190,31 +277,14 @@ function step(dt){
     const p=shapes[i],r=radius(p,s)
     const mode=s.movement==='Mixed'?p.mode:['Drift','Linear','Wave'].indexOf(s.movement)
     let speed=43*(1+p.rate*v*.85)
-    const prior=p.phase
     p.phase+=dt*(.95+p.rate*v*.5)
     if(mode===0)p.angle+=dt*p.turn*(.95+p.rate*v*.5)
     if(mode===2)p.angle+=dt*Math.cos(p.phase)*(.55+v)
-    if(mode!==1&&Math.floor(prior/tau)!==Math.floor(p.phase/tau))hit(p,'Glass')
     p.a+=dt*s.spin*.006*p.turn*(1+p.rate*v)
     let dx=Math.cos(p.angle),dy=Math.sin(p.angle)
     p.x+=dx*speed*dt;p.y+=dy*speed*dt
-    if((p.x<r&&dx<0)||(p.x>W-r&&dx>0)){p.angle=Math.PI-p.angle;hit(p,'Wood')}
-    if((p.y<r&&dy<0)||(p.y>height-r&&dy>0)){p.angle=-p.angle;hit(p,'Pop')}
-    bounds(p,r)
-    if(s.interaction==='Bounce')for(let j=0;j<i;j++){
-      const q=shapes[j], qr=radius(q,s)
-      let x=p.x-q.x,y=p.y-q.y,d=Math.hypot(x,y)||.001
-      if(d>=r+qr)continue
-      x/=d;y/=d
-      const offset=(r+qr-d)/2, normal=Math.atan2(y,x)
-      p.x+=x*offset;p.y+=y*offset;q.x-=x*offset;q.y-=y*offset
-      bounds(p,r);bounds(q,qr)
-      if(Math.cos(p.angle-normal)<Math.cos(q.angle-normal)){
-        p.angle=normal+p.rate*.42
-        q.angle=normal+Math.PI+q.rate*.42
-        hit(p,'Arcade')
-      }
-    }
+    bounds(p,r,true)
+    if(s.interaction==='Bounce')for(let j=0;j<i;j++)collide(p,shapes[j])
   }
 }
 function paint(){
