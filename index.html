@@ -7,7 +7,7 @@
 <link rel="apple-touch-icon" href="./icon.png">
 <link rel="icon" href="./icon.png">
 <title>Forma — Motion Playground</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=audio2">
 <main>
 <header>
 <div class="brand"><svg width="37" height="37" viewBox="-18 -18 36 36" id="brand"></svg>Forma</div>
@@ -41,7 +41,9 @@
 <label>Color palette<select id="palette"><option>Playful</option><option>Ocean</option><option>Sunset</option><option>Pastel</option><option>Monochrome</option></select></label>
 <label>Size <output></output><input id="size" type="range" min="30" max="180"></label>
 <label>Rotation <output></output><input id="spin" type="range" min="0" max="200"></label>
-<label>Sound effects<select id="effects"><option>Mixed</option><option>Pop</option><option>Wood</option><option>Glass</option><option>Arcade</option></select></label>
+<div class="audioControls"><label>Sound effects<select id="effects"><option>Mixed</option><option>Pop</option><option>Wood</option><option>Glass</option><option>Arcade</option></select></label>
+<button id="preview" data-icon="sound">Enable &amp; preview</button>
+<small role="status" id="audioStatus"></small></div>
 <label>Volume <output></output><input id="volume" type="range" min="0" max="100"></label>
 <label>Aspect ratio<select id="aspect"><option>Wide</option><option>16:9</option><option>Square</option><option>Portrait</option></select></label>
 </div>
@@ -49,5 +51,5 @@
 <footer><span id="gen"></span><span id="saved" data-icon="check">Autosaved</span></footer>
 </main>
 <dialog><div class="heading">History<button id="closeBtn" data-icon="close" title="Close"></button></div><div id="list"></div></dialog>
-<script src="app.js"></script>
+<script src="app.js?v=audio2"></script>
 </html>

@@ -110,30 +110,76 @@ function draw(c,p,s){
   }
   c.fill();c.restore()
 }
-let ac, lastHit=-1
+let ac, output, lastHit=-1, previewEnd=0, audioRequest=0, loading=false
 const samples={}, levels={Pop:1,Wood:3.4,Glass:1.45,Arcade:1.6}
-async function enable(){
-  ac ||= new AudioContext()
-  await ac.resume()
-  await Promise.allSettled(Object.keys(levels).map(async name=>{
-    if(samples[name])return
-    const response=await fetch(name.toLowerCase()+'.wav')
-    if(response.ok)samples[name]=await ac.decodeAudioData(await response.arrayBuffer())
-  }))
-  if(!Object.keys(samples).length)throw Error('No sound available')
+const activeSounds=new Set()
+function silence(){
+  audioRequest++
+  for(const src of activeSounds)src.stop()
+  activeSounds.clear()
+  lastHit=-1
+  previewEnd=0
+  loading=false
 }
-function hit(p,event,preview=false){
-  if(muted||!ac||!current.volume)return
-  if(!preview&&(!playing||ac.currentTime-lastHit<.09+.07/current.speed))return
-  const choice=current.effects==='Mixed'?event:current.effects
-  const name=samples[choice]?choice:Object.keys(samples)[0]
-  if(!name)return
-  lastHit=ac.currentTime
+function audioUI(message=''){
+  changeButton('#sound',muted?'mute':'sound',muted?'Enable sound':'Mute sound')
+  $('#preview').innerHTML=icon('sound')+(muted?'Enable &amp; preview':'Preview')
+  $('#audioStatus').textContent=message||(!current.volume?'Raise volume to hear sound.':'')
+  if(output)output.gain.value=muted?0:current.volume/140
+}
+async function loadSample(name){
+  if(samples[name])return
+  const response=await fetch(name.toLowerCase()+'.wav')
+  if(!response.ok)throw Error(name)
+  samples[name]=await ac.decodeAudioData(await response.arrayBuffer())
+}
+function playSample(name,rate,when){
   const src=ac.createBufferSource(), gain=ac.createGain()
   src.buffer=samples[name]
-  src.playbackRate.value=(.6+.4*Math.sqrt(current.speed))*(1+(50-p.base)/130)
-  gain.gain.value=current.volume*levels[name]/140
-  src.connect(gain).connect(ac.destination);src.start()
+  src.playbackRate.value=rate
+  gain.gain.value=levels[name]
+  src.connect(gain).connect(output)
+  activeSounds.add(src)
+  src.onended=()=>activeSounds.delete(src)
+  src.start(when)
+}
+async function enable(preview=true){
+  silence()
+  const request=audioRequest
+  const names=current.effects==='Mixed'?Object.keys(levels):[current.effects]
+  muted=false
+  loading=true
+  audioUI()
+  try{
+    if(!ac){
+      ac=new AudioContext()
+      output=ac.createGain()
+      output.connect(ac.destination)
+      audioUI()
+    }
+    await ac.resume()
+    await Promise.all(names.map(loadSample))
+    if(request!==audioRequest)return
+    if(ac.state!=='running')throw Error('Suspended')
+    loading=false
+    if(!preview||!current.volume)return
+    // Keep comparisons at natural pitch and leave space before motion sounds resume.
+    const start=ac.currentTime
+    names.forEach((name,i)=>playSample(name,1,start+i*.45))
+    previewEnd=start+(names.length-1)*.45+.7
+  }catch{
+    if(request!==audioRequest)return
+    silence()
+    muted=true
+    audioUI('Could not play '+current.effects+'. Tap Enable & preview to retry.')
+  }
+}
+function hit(p,event){
+  if(muted||loading||!ac||!current.volume||!playing||ac.currentTime<previewEnd)return
+  if(ac.currentTime-lastHit<.09+.07/current.speed)return
+  const name=current.effects==='Mixed'?event:current.effects
+  lastHit=ac.currentTime
+  playSample(name,(.6+.4*Math.sqrt(current.speed))*(1+(50-p.base)/130),lastHit)
 }
 function bounds(p,r){
   p.x=Math.max(r,Math.min(W-r,p.x));p.y=Math.max(r,Math.min(height-r,p.y))
@@ -205,9 +251,10 @@ function updateInput(el){
 }
 const fields=document.querySelectorAll('input,select')
 for(const el of fields)el.oninput=()=>{
+  if(el.id==="effects")return
   current[el.id]=el.type==='range'?+el.value:el.value
   updateInput(el)
-  if(el.id==='effects')hit(shapes[0],'Pop',true)
+  if(el.id==='volume')audioUI()
   const nextH=W/ratios[current.aspect]
   for(const p of shapes)p.y*=nextH/height
   height=nextH
@@ -218,6 +265,8 @@ for(const el of fields)el.oninput=()=>{
 const nameOf=s=>'Generation '+String(s.id).padStart(3,'0')
 function load(s){
   current=s
+  if(!muted)enable(false)
+  else audioUI()
   $('#gen').textContent=nameOf(s)
   for(const el of fields){el.value=s[el.id];updateInput(el)}
   restart();background();save()
@@ -253,13 +302,19 @@ $('#play').onclick=()=>{
 }
 $('#generate').onclick=generate
 $('#restart').onclick=restart
-$('#sound').onclick=async()=>{
-  muted=!muted
-  changeButton('#sound',muted?'mute':'sound',muted?'Enable sound':'Mute sound')
-  if(!muted){
-    try{await enable();hit(shapes[0],'Pop',true)}
-    catch{muted=true;changeButton('#sound','mute','Sound unavailable')}
-  }
+$('#sound').onclick=()=>{
+  if(muted)return enable()
+  muted=true
+  silence()
+  audioUI()
+}
+$('#preview').onclick=()=>enable()
+$('#effects').onchange=()=>{
+  // Some mobile pickers commit on change without an input event.
+  current.effects=$('#effects').value
+  save()
+  if(!muted)enable()
+  else audioUI()
 }
 function toggle(b,box,show=box.hidden){
   box.hidden=!show;b.setAttribute('aria-expanded',show)
