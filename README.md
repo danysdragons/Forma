@@ -1,17 +1,17 @@
 # Forma
 
-[Open the motion playground](https://danysdragons.github.io/Forma/)
+[Open Forma](https://danysdragons.github.io/Forma/) · [Live source files](https://github.com/danysdragons/Forma/tree/gh-pages) · [Deployment status](https://github.com/danysdragons/Forma/actions)
 
-In Safari on iPad, tap Share → Add to Home Screen for quick access. Tap the speaker to turn on sound. Generations are stored in the current browser on this device. A Home Screen installation may use separate storage.
+In Safari on iPad, tap Share → Add to Home Screen for quick access. Tap the speaker to turn on sound. Generations are saved locally in your browser. A Home Screen installation may have separate storage.
 
-## Update from iPad
+## Publish an update from iPad
 
-1. Open [docs](https://github.com/danysdragons/Forma/tree/main/docs) in Safari. Choose [app.js](docs/app.js) for motion and colors, [style.css](docs/style.css) for layout, or [index.html](docs/index.html) for controls.
-2. Tap the pencil to edit. Select **Commit changes**, enter a summary and commit to **main**. If using a pull request, merge it into main.
-3. Check [Actions](https://github.com/danysdragons/Forma/actions) for the Pages build. After it succeeds, reload the app in Safari.
+GitHub Pages automatically publishes the root of **gh-pages** on every push to that branch. The docs folder on main is an initial snapshot. Changes to main will not go live.
 
-GitHub Pages publishes the /docs folder from main. Keep asset paths relative to support the /Forma/ project URL. No build tools are required.
+1. Open the live [motion and sound code](https://github.com/danysdragons/Forma/edit/gh-pages/app.js), [styles](https://github.com/danysdragons/Forma/edit/gh-pages/style.css), or [HTML](https://github.com/danysdragons/Forma/edit/gh-pages/index.html) in Safari while signed into GitHub.
+2. Edit, tap **Commit changes**, enter a summary and commit directly to **gh-pages**. For a pull request, merge into gh-pages.
+3. Check [Actions](https://github.com/danysdragons/Forma/actions) for a green Pages deployment, then refresh Forma.
 
-## Develop locally
+When using Codex, ask it to edit and push to the gh-pages branch of danysdragons/Forma. Keep asset paths relative so they work under /Forma/.
 
-Run `python3 -m http.server 3000 --directory docs` and open http://localhost:3000.
+To run locally, check out gh-pages and run `python3 -m http.server 3000` at the repository root.
